@@ -22,9 +22,9 @@ if defined PY goto havePython
 
 echo No working Python 3.12 or newer was found.
 echo Downloading the Python 3.12 installer from python.org, please wait...
-if %OS%==32BIT powershell -Command "Invoke-WebRequest https://www.python.org/ftp/python/3.12.6/python-3.12.6.exe -OutFile pyinstaller.exe"
-if %OS%==64BIT powershell -Command "Invoke-WebRequest https://www.python.org/ftp/python/3.12.6/python-3.12.6-amd64.exe -OutFile pyinstaller.exe"
-if not exist pyinstaller.exe goto pythonFailed
+if %OS%==32BIT call :download "https://www.python.org/ftp/python/3.12.6/python-3.12.6.exe" "%CD%\pyinstaller.exe"
+if %OS%==64BIT call :download "https://www.python.org/ftp/python/3.12.6/python-3.12.6-amd64.exe" "%CD%\pyinstaller.exe"
+if not exist "%CD%\pyinstaller.exe" goto pythonFailed
 echo Installing Python 3.12 for your user account. This takes a minute...
 start /wait "" "%CD%\pyinstaller.exe" /passive InstallAllUsers=0 PrependPath=1 Include_launcher=1
 del pyinstaller.exe
@@ -49,6 +49,16 @@ goto :eof
 "%~1" -c "import sys; exit(0 if sys.version_info >= (3, 12) else 1)" >nul 2>&1
 if %errorlevel%==0 set PY="%~1"
 if %errorlevel%==0 set PYW="%~dp1pythonw.exe"
+goto :eof
+
+:download
+:: %~1 = URL, %~2 = full path to save to. Uses full paths because a relative path
+:: is resolved against whatever folder PowerShell started in (which is not always
+:: this one). curl.exe ships with Windows 10 and 11; PowerShell is the fallback.
+if exist "%~2" goto :eof
+curl.exe -L -f -sS -A "Wget" -o "%~2" "%~1"
+if exist "%~2" goto :eof
+powershell -NoProfile -Command "[Net.ServicePointManager]::SecurityProtocol=[Net.SecurityProtocolType]::Tls12; Invoke-WebRequest -UseBasicParsing -UserAgent 'Wget' -Uri '%~1' -OutFile '%~2'"
 goto :eof
 
 :pythonFailed
@@ -86,9 +96,9 @@ set PYW=
 call :tryPython "py -3.12"
 if defined PY goto have312
 echo Python 3.12 not found. Downloading it, please wait...
-if %OS%==32BIT powershell -Command "Invoke-WebRequest https://www.python.org/ftp/python/3.12.6/python-3.12.6.exe -OutFile py312.exe"
-if %OS%==64BIT powershell -Command "Invoke-WebRequest https://www.python.org/ftp/python/3.12.6/python-3.12.6-amd64.exe -OutFile py312.exe"
-if exist py312.exe start /wait "" "%CD%\py312.exe" /passive InstallAllUsers=0 PrependPath=1 Include_launcher=1
+if %OS%==32BIT call :download "https://www.python.org/ftp/python/3.12.6/python-3.12.6.exe" "%CD%\py312.exe"
+if %OS%==64BIT call :download "https://www.python.org/ftp/python/3.12.6/python-3.12.6-amd64.exe" "%CD%\py312.exe"
+if exist "%CD%\py312.exe" start /wait "" "%CD%\py312.exe" /passive InstallAllUsers=0 PrependPath=1 Include_launcher=1
 call :tryPython "py -3.12"
 if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python312\python.exe" call :tryPythonExe "%LOCALAPPDATA%\Programs\Python\Python312\python.exe"
 if not defined PY goto requirementsFailed
@@ -111,16 +121,17 @@ if exist py312.exe del py312.exe
 if not exist data\libmpv-2.dll (
   echo Installing libmpv...
   if not exist data mkdir data
-  if not exist data\7z.exe powershell -Command "Invoke-WebRequest https://7-zip.org/a/7zr.exe -OutFile data\7z.exe"
-  if not exist data\mpv.7z (
-    if %OS%==32BIT powershell -Command "Invoke-WebRequest https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-i686-20250420-git-3600c71.7z/download -UserAgent 'Wget' -OutFile data\mpv.7z"
-    if %OS%==64BIT powershell -Command "Invoke-WebRequest https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20250420-git-3600c71.7z/download -UserAgent 'Wget' -OutFile data\mpv.7z"
-  )
-  data\7z.exe e data\mpv.7z -odata libmpv-2.dll
+  call :download "https://7-zip.org/a/7zr.exe" "%CD%\data\7z.exe"
+  if %OS%==32BIT call :download "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-i686-20250420-git-3600c71.7z/download" "%CD%\data\mpv.7z"
+  if %OS%==64BIT call :download "https://sourceforge.net/projects/mpv-player-windows/files/libmpv/mpv-dev-x86_64-20250420-git-3600c71.7z/download" "%CD%\data\mpv.7z"
+  if exist "%CD%\data\7z.exe" if exist "%CD%\data\mpv.7z" "%CD%\data\7z.exe" e "%CD%\data\mpv.7z" -o"%CD%\data" libmpv-2.dll -y
 
   if not exist data\libmpv-2.dll (
     echo Failed to install libmpv.
-    powershell -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show('Downloading or extracting libmpv (needed for video/audio playback) failed. Check the command window above for details, then try running this installer again.', 'Edgeware++ Setup - Install Failed', 'OK', 'Error')"
+    :: Remove half-finished downloads so the next run starts clean
+    if exist "%CD%\data\mpv.7z" del "%CD%\data\mpv.7z"
+    if exist "%CD%\data\7z.exe" del "%CD%\data\7z.exe"
+    powershell -Command "Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.MessageBox]::Show('Downloading or extracting libmpv (needed for video/audio playback) failed. Check the command window above for details, then try running this installer again. If it keeps failing, move the Edgeware folder to a short simple path such as C:\\Edgeware and run the installer again.', 'Edgeware++ Setup - Install Failed', 'OK', 'Error')"
     pause
     exit
   )

@@ -2979,3 +2979,26 @@ Users on an older `EdgewareSetup.bat` should close the window and run it
 again, or use the new file.
 
 Version bumped to v22.3.19.
+
+## 89. v22.3.21 - Setup could not download libmpv
+
+Reported: `EdgewareSetup.bat` failed with "Could not find a part of the path
+'C:\WINDOWS\System32\WindowsPowerShell\v1.0\data\7z.exe'" and never created
+`data\7z.exe` or `data\mpv.7z`. The script gave PowerShell a relative path
+(`-OutFile data\7z.exe`). PowerShell resolves that against its own starting
+folder, which on some PCs is its install folder instead of the Edgeware
+folder, so the download had nowhere to go.
+
+`EdgewareSetup.bat` now:
+- Downloads through a `:download` helper that uses full paths (`%CD%\data\...`),
+  tries `curl.exe` first (built into Windows 10 and 11) and falls back to
+  PowerShell with TLS 1.2 and full paths. The Python installer downloads use
+  it too.
+- Runs 7-Zip with full paths.
+- Deletes half-finished downloads if libmpv still fails, so a retry starts
+  clean, and the failure box suggests moving Edgeware to a short path such as
+  `C:\Edgeware`.
+
+Not tested on Windows (batch script reviewed only).
+
+Version bumped to v22.3.21.
