@@ -125,6 +125,10 @@ Entries are kept to 20 words or less.
 
 **v22.3.19** - Fix: setup could say "Python still could not be found" right after installing it successfully (a batch-file bug). The checks no longer depend on it.
 
+**v22.3.20** - Fix: the video helper no longer crashes with "Invalid argument" when Windows gives it an unusable output stream.
+
+**v22.3.21** - Fix: setup could not download libmpv on some PCs ("Could not find a part of the path ...\\WindowsPowerShell\\v1.0\\data\\7z.exe"). Downloads now use full paths and curl.
+
 **v22.3.18** - The in-app updater now also replaces EdgewareSetup.bat and requirements.txt, so setup and dependency fixes arrive with updates.
 
 **v22.3.17** - EdgewareSetup.bat finds a working Python 3.12+ by actually running each candidate, skips broken/uninstalled Python entries, and installs Python 3.12 automatically when none works.
